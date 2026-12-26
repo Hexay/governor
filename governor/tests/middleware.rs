@@ -62,6 +62,39 @@ fn state_information() {
     assert!(lim.check().is_err());
 }
 
+#[derive(Debug)]
+struct CapacityMW;
+
+impl RateLimitingMiddleware<<FakeRelativeClock as clock::Clock>::Instant> for CapacityMW {
+    type PositiveOutcome = u32;
+    type NegativeOutcome = u32;
+
+    fn allow<K>(_key: &K, state: impl Into<StateSnapshot>) -> u32 {
+        state.into().remaining_burst_capacity()
+    }
+
+    fn disallow<K>(
+        _key: &K,
+        state: impl Into<StateSnapshot>,
+        _start_time: <FakeRelativeClock as clock::Clock>::Instant,
+    ) -> u32 {
+        state.into().remaining_burst_capacity()
+    }
+}
+
+#[test]
+fn no_burst_capacity_after_refusal() {
+    let clock = FakeRelativeClock::default();
+    let lim = RateLimiter::direct_with_clock(Quota::per_second(nonzero!(4u32)), clock.clone())
+        .with_middleware::<CapacityMW>();
+    assert_eq!(Ok(Ok(1)), lim.check_n(nonzero!(3u32)));
+    assert_eq!(Ok(Err(0)), lim.check_n(nonzero!(2u32)));
+    assert_eq!(Ok(0), lim.check());
+    assert_eq!(Err(0), lim.check());
+    clock.advance(core::time::Duration::from_millis(100));
+    assert_eq!(Err(0), lim.check());
+}
+
 #[test]
 #[cfg(feature = "std")]
 fn mymw_derives() {

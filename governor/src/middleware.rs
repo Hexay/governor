@@ -97,6 +97,12 @@ impl StateSnapshot {
         }
     }
 
+    /// The earliest time at which the refused cells can be let through.
+    #[inline]
+    pub(crate) fn earliest_time(&self) -> Nanos {
+        self.tat.saturating_sub(self.tau)
+    }
+
     /// Returns the quota used to make the rate limiting decision.
     pub fn quota(&self) -> Quota {
         Quota::from_gcra_parameters(self.t, self.tau)

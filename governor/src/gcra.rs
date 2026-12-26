@@ -31,8 +31,7 @@ impl<P: clock::Reference> NotUntil<P> {
     /// that are made in the meantime).
     #[inline]
     pub fn earliest_possible(&self) -> P {
-        let tat: Nanos = self.state.tat;
-        self.start + tat
+        self.start + self.state.earliest_time()
     }
 
     /// Returns the minimum amount of time from the time that the
@@ -56,8 +55,7 @@ impl<P: clock::Reference> NotUntil<P> {
     #[cfg(feature = "std")] // not used unless we use Instant-compatible clocks.
     #[inline]
     pub(crate) fn earliest_possible_with_offset(&self, jitter: Jitter) -> P {
-        let tat = jitter + self.state.tat;
-        self.start + tat
+        self.start + (jitter + self.state.earliest_time())
     }
 
     #[cfg(feature = "std")] // not used unless we use Instant-compatible clocks.
@@ -70,7 +68,7 @@ impl<P: clock::Reference> NotUntil<P> {
 
 impl<P: clock::Reference> fmt::Display for NotUntil<P> {
     fn fmt(&self, f: &mut fmt::Formatter) -> Result<(), fmt::Error> {
-        write!(f, "rate-limited until {:?}", self.start + self.state.tat)
+        write!(f, "rate-limited until {:?}", self.earliest_possible())
     }
 }
 
@@ -118,7 +116,7 @@ impl Gcra {
             if t0 < earliest_time {
                 Err(MW::disallow(
                     key,
-                    StateSnapshot::new(self.t, self.tau, earliest_time, earliest_time),
+                    StateSnapshot::new(self.t, self.tau, t0, tat),
                     start,
                 ))
             } else {
@@ -163,7 +161,7 @@ impl Gcra {
             if t0 < earliest_time {
                 Err(MW::disallow(
                     key,
-                    StateSnapshot::new(self.t, self.tau, earliest_time, earliest_time),
+                    StateSnapshot::new(self.t, self.tau, t0, tat + additional_weight),
                     start,
                 ))
             } else {
